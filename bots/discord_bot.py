@@ -12,7 +12,7 @@ from backend.main import Gemini_Bot
 # ----------------------------
 load_dotenv()
 
-DISCORD_TOKEN = os.getenv("Discord")
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN") or os.getenv("Discord")
 
 if not DISCORD_TOKEN:
     raise ValueError("Discord token not found in .env")
@@ -40,12 +40,6 @@ intents.message_content = True
 # Discord Client
 # ----------------------------
 class MyClient(discord.Client):
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-        # Create Gemini only once
-        self.gemini = Gemini_Bot()
 
     async def on_ready(self):
         logger.info(f"Logged in as {self.user}")
@@ -80,17 +74,17 @@ class MyClient(discord.Client):
                 file_bytes = await attachment.read()
 
                 if content_type.startswith("image/"):
-                    image = file_bytes
+                    image = (file_bytes, content_type)
 
                 elif content_type.startswith("audio/"):
-                    audio = file_bytes
+                    audio = (file_bytes, content_type)
 
                 elif content_type == "application/pdf":
-                    pdf = file_bytes
+                    pdf = (file_bytes, content_type)
 
             # Generate AI response
 
-            response = await asyncio.to_thread(self.gemini.generate,text=text,
+            response = await asyncio.to_thread(Gemini_Bot().generate, text=text, platform="Discord",
                 image=image,
                 audio=audio,
                 pdf=pdf,

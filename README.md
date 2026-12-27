@@ -1,130 +1,28 @@
-# 🧠 AI Multi-Platform Assistant
+# Multi-platform AI assistant
 
-A full-stack AI-powered assistant integrated with **Discord** and **Telegram**, powered by **Google Gemini**.  
-The system combines persistent memory, multimodal input support, and Retrieval-Augmented Generation (RAG) using vector search.
+Run a Gemini chat assistant on Telegram, Discord or both. Each adapter accepts text, photos, audio and PDFs. MySQL stores conversation history by platform and account. Gemini receives the submitted content and up to ten recent messages.
 
+## Setup
 
-
-## 🚀 Features
-
-- 🤖 Discord & Telegram bot integration  
-- 🧠 Google Gemini LLM for intelligent responses  
-- 📄 Multimodal support (text, image, audio, PDF)  
-- 💾 Persistent memory using MySQL  
-- 🔍 RAG system using ChromaDB + embeddings  
-- 📚 Document-based question answering  
-- ⚙️ Modular backend architecture  
-
-
-
-## 🏗️ Architecture
-
-```text
-                    +----------------------+
-                    | Discord / Telegram   |
-                    |        User          |
-                    +----------+-----------+
-                               |
-                               ▼
-                    +----------------------+
-                    |   Bot Layer          |
-                    |      (Python)        |
-                    +----------+-----------+
-                               |
-                               ▼
-                    +----------------------+
-                    | Backend Orchestrator |
-                    |   (Gemini Service)   |
-                    +----------+-----------+
-                               |
-                  ┌────────────┴────────────┐
-                  ▼                         ▼
-        +----------------+        +----------------+
-        |     MySQL      |        |    ChromaDB    |
-        |  Chat Memory   |        | Vector Search  |
-        +--------+-------+        +--------+-------+
-                 \                       /
-                  \                     /
-                   └─────────┬─────────┘
-                             ▼
-                  +----------------------+
-                  | Google Gemini LLM    |
-                  +----------+-----------+
-                             |
-                             ▼
-                  +----------------------+
-                  |    AI Response       |
-                  +----------------------+
+```sh
+git clone https://github.com/tx-zendr/Multi-Platform-Ai-Assistant.git
+cd Multi-Platform-Ai-Assistant
+python -m venv venv
 ```
 
-     
-## ⚙️ Tech Stack
-- Python
-- Google Gemini API
-- ChromaDB (Vector Database)
-- MySQL
-- Discord API (discord.py)
-- Telegram Bot API
-- LangChain (optional integration)
+Activate the environment using `venv\Scripts\Activate.ps1` in PowerShell or `source venv/bin/activate` on macOS or Linux. Install the dependencies with `python -m pip install -r requirements.txt`.
 
+1. Create a MySQL database named `bot` and a user with access to it. In the MySQL client, run `USE bot;` followed by `SOURCE database/schema.sql;` from the repository root. Review the [schema](database/schema.sql) first for existing databases.
+2. Copy [.env.example](.env.example) to `.env`. Fill in the database credentials, Gemini API key and the token for each adapter you intend to run. Legacy `Telebot` and `Discord` token names still work.
+3. For Discord, enable the Message Content intent. Start each adapter from the repository root in a separate activated terminal.
 
-## 🧠 System Workflow
-- User sends message via Discord/Telegram
-- Bot forwards request to backend
-- System retrieves chat history (MySQL)
-- If needed, performs semantic search (ChromaDB)
-- Relevant context is added to prompt
-- Gemini generates response
-- Response is returned & stored in memory
+| Platform | Command | Quick check |
+| --- | --- | --- |
+| Telegram | `python -m bots.telebot` | Send `/start`, then a question |
+| Discord | `python -m bots.discord_bot` | Send `$hello`, then a question |
 
+## Conversation history and retrieval
 
+Telegram's `/clear` deletes the sender's Telegram messages from MySQL. It leaves vector documents untouched. Discord now has its own history. Earlier Discord messages saved under Telegram cannot be reassigned automatically.
 
-
-## 📄 RAG Pipeline
-Document → Chunking → Embedding → ChromaDB Storage
-User Query → Embedding → Similarity Search → Context → Gemini
-
-##📦 Installation
-- git clone https://github.com/tx-zendr/multi-platform-ai-assistant
-- cd ai-assistant
-- pip install -r requirements.txt
-
-
-
-
-## 🔑 Environment Variables
-
-- Create a .env file:
-
-- GEMINI_API_KEY=your_api_key
-- DISCORD_TOKEN=your_token
-- TELEGRAM_TOKEN=your_token
-- MYSQL_HOST=localhost
-- MYSQL_USER=root
-- MYSQL_PASSWORD=your_password
-- MYSQL_DB=bot
-- ▶️ Run Project
-- python main.py
-
-
-
-## 📌 Project Structure
-- bots/
-- backend/
-- database/
-- vector_db/
-- documents/
-- main.py
-
-
-
-## 🚀 Future Improvements
-- Improved RAG chunking strategy
-- Deployment on cloud (AWS / GCP)
-- Advanced memory summarization
-- Rate limiting & caching
-- Web dashboard for monitoring
-
-## 📜 License
-
-This project is open-source and available for learning and educational purposes.
+Text prompts also search a local Chroma collection. To populate it, use [ChromaManager.add_document](vector_db/chroma_manager.py) with a globally unique chunk ID and a user ID such as `telegram:123` or `discord:456`. Reindex previously unprefixed documents after verifying ownership. Sending a file to the bot does not automatically index it.

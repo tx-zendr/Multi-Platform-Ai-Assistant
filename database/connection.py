@@ -42,24 +42,27 @@ class BotDatabase:
             print(self.message)
             return 0
 
-    def clear(self):
-        """Truncates the chat_history table cleanly."""
-        if self.connect():
-            try:
-                with self.conn.cursor() as cursor:
-                    cursor.execute("TRUNCATE TABLE chat_history;")
-                    self.conn.commit()
-                return "Your Past Conversation is Cleared Successfully from the database!"
-            except Exception as e:
-                # Fixed order: Update the message attribute BEFORE returning
-                self.message = f"Truncate error: {e}"
-                return "Failed to clear history from the database."
-            finally:
-                # Use your native class method for a safe, managed teardown
-                self.close()
-        else:
+    def clear(self, platform, platform_user_id):
+        """Clear only the requesting account's conversation."""
+        if not self.connect():
             return "Failed to connect to the database to clear history."
-    
+        try:
+            with self.conn.cursor() as cursor:
+                cursor.execute("""
+                    DELETE FROM messages
+                    WHERE user_id IN (
+                        SELECT id FROM users
+                        WHERE platform = %s AND platform_user_id = %s
+                    )
+                """, (platform.lower(), str(platform_user_id)))
+                self.conn.commit()
+            return "Your conversation history has been cleared."
+        except Error as exc:
+            self.message = f"Clear error: {exc}"
+            return "Failed to clear history from the database."
+        finally:
+            self.close()
+
     def close(self):
         """Safely closes the database connection."""
         if self.conn and self.conn.is_connected():

@@ -54,12 +54,12 @@ class Gemini_Bot:
                     SELECT role, message 
                     FROM messages 
                     WHERE user_id = %s
-                    ORDER BY id ASC 
+                    ORDER BY id DESC
                     LIMIT 10
                 """, (internal_user_id,))
                 rows = cursor.fetchall()
 
-                for row in rows:
+                for row in reversed(rows):
                     role = "model" if row["role"] == "assistant" else "user"
                     # Fixed: Use SDK types.Content and types.Part arrays natively
                     history.append(
@@ -105,7 +105,7 @@ class Gemini_Bot:
             try:
                 from vector_db.chroma_manager import ChromaManager
                 chroma = ChromaManager()
-                search_results = chroma.search(user_id=str(platform_user_id), query=text, top_k=3)
+                search_results = chroma.search(user_id=f"{platform.lower()}:{platform_user_id}", query=text, top_k=3)
                 
                 if search_results and "documents" in search_results and search_results["documents"][0]:
                     retrieved_chunks = search_results["documents"][0]
@@ -124,16 +124,10 @@ class Gemini_Bot:
         else:
             prompt_parts.append(types.Part.from_text(text="Analyze the uploaded content"))
 
-        # Multimodal file transformations using native SDK signatures
-        if image:
-            uploaded = self.client.files.upload(file=image)
-            prompt_parts.append(uploaded)
-        if audio:
-            uploaded = self.client.files.upload(file=audio)
-            prompt_parts.append(uploaded)
-        if pdf:
-            uploaded = self.client.files.upload(file=pdf)
-            prompt_parts.append(uploaded)
+        for attachment in (image, audio, pdf):
+            if attachment:
+                data, mime_type = attachment
+                prompt_parts.append(types.Part.from_bytes(data=data, mime_type=mime_type))
 
         # Pull historical blocks and combine safely
         contents = self.fetch_history(internal_user_id)
